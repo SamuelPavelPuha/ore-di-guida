@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ore di guida</title>
+<meta name="claude:search" content="App per contare le ore di guida di tre autisti durante un viaggio in auto. Chi si mette al volante tocca il proprio nome; mentre guida la pagina mostra solo lui, il cronometro e un grande pulsante di fine guida, e a ogni tocco salva ora, fuso e luogo. Il riepilogo mostra una linea del tempo per autista, le quote di guida, una scheda di dettaglio per ciascuno, il prossimo turno consigliato e l'archivio dei viaggi conclusi. Grafica scura come l'asfalto, con un colore per autista.">
+<meta name="theme-color" content="#15181b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ore di guida">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preload" href="fonts/overpass-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Overpass;src:url(fonts/overpass-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Overpass;src:url(fonts/overpass-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:Overpass;src:url(fonts/overpass-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:swap}
+:root{color-scheme:dark;--bg:#15181b;--pn:#1f2327;--ln:#31373d;--ink:#f3f4f1;--mut:#a9b0b6;--dk:#101316;--c0:#4d8ff7;--c1:#f2555a;--c2:#f0c93c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.band{padding:clamp(18px,4vw,44px) max(5vw,16px,env(safe-area-inset-right,0px)) clamp(18px,4vw,44px) max(5vw,16px,env(safe-area-inset-left,0px))}
+.w{max-width:960px;margin:0 auto}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:800}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.mut{color:var(--mut)}
+.btn{min-height:44px;padding:10px 18px;border-radius:12px;border:2px solid var(--ln);background:var(--pn);font-weight:700;cursor:pointer}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--dk)}
+.btn.bad{color:#ff8b8f;border-color:#5b2c30}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{padding-top:max(16px,env(safe-area-inset-top,0px));padding-bottom:12px}
+#top .w{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#top h1{font-size:32px}
+#inst{background:#262b31;padding-top:14px;padding-bottom:14px;font-size:15px}
+#inst p{margin:0}
+</style>
+<header class="band" id="top"><div class="w">
+  <h1>Ore di guida</h1>
+  <button class="btn" id="go-set" type="button">Impostazioni</button>
+</div></header>
+<div class="band" id="inst" hidden><div class="w"><p><b>Per usarla in viaggio:</b> tocca Condividi → «Aggiungi alla schermata Home», poi apri sempre l'app dall'icona. Safari e l'icona tengono registri separati.</p></div></div>
+
+<style>
+#hero{position:relative;background:var(--pn);padding-bottom:clamp(30px,5vw,56px);transition:background .25s}
+#hero.on{background:var(--c);color:var(--dk)}
+#hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(90deg,currentColor 0 44px,transparent 44px 80px);opacity:.5}
+#hero.on::after{animation:road 1.1s linear infinite}
+@keyframes road{to{background-position:-80px 0}}
+.lab{font-size:16px;font-weight:600;opacity:.85}
+.hnm{font-size:clamp(34px,9vw,52px);font-weight:800;line-height:1.05;margin-top:2px;overflow-wrap:anywhere}
+.clk{font-size:clamp(60px,18vw,112px);font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:10px}
+.clk.sm{font-size:clamp(44px,12vw,80px)}
+.hsub{font-size:17px;margin:8px 0 0;opacity:.9}
+.hsug{font-size:17px;margin:10px 0 0;font-weight:700}
+.hsug i{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--s);margin-right:8px;vertical-align:1px}
+.warn{display:inline-block;margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--dk);color:#fff;font-weight:700}
+.stop{display:flex;align-items:center;justify-content:center;width:100%;max-width:520px;min-height:76px;margin-top:22px;padding:12px 20px;border:0;border-radius:16px;background:var(--dk);color:#fff;font-size:26px;font-weight:800;cursor:pointer;transition:transform .1s}
+.stop:active,.hbtn:active{transform:scale(.98)}
+.hbtn{display:inline-flex;align-items:center;min-height:48px;margin-top:18px;padding:10px 18px;border:2px solid var(--ln);border-radius:14px;background:transparent;font-weight:700;cursor:pointer}
+</style>
+<section class="band" id="hero" aria-live="polite"><div class="w">
+  <div class="lab" id="h-lab">Pronti a partire</div>
+  <div class="hnm" id="h-nm">Nessuno alla guida</div>
+  <div class="clk" id="h-clk" hidden></div>
+  <p class="hsub" id="h-sub">Chi si mette al volante tocca il proprio nome qui sotto.</p>
+  <p class="hsug" id="h-sug" hidden></p>
+  <div class="warn" id="h-warn" hidden></div>
+  <button class="stop" id="stop" type="button" hidden>Fine guida</button>
+  <button class="hbtn" id="endb" type="button" hidden>Siamo arrivati: termina il viaggio</button>
+  <button class="hbtn" id="resb" type="button" hidden>Riprendi il viaggio</button>
+</div></section>
+
+<style>
+#drv{display:grid;gap:10px}
+.d{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;min-height:86px;padding:12px 16px;border:2px solid var(--ln);border-radius:16px;background:var(--pn);text-align:left;cursor:pointer;transition:transform .1s}
+.d:active{transform:scale(.98)}
+.d.sug{border-color:var(--c)}
+.d .ini{width:56px;height:56px;border-radius:50%;background:var(--c);color:var(--dk);display:grid;place-items:center;font-size:26px;font-weight:800}
+.d .nm{display:block;font-size:22px;font-weight:800;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d .st{display:block;font-size:14px;color:var(--mut)}
+.d .tt{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (min-width:760px){#drv{grid-template-columns:repeat(3,minmax(0,1fr))}.d{grid-template-columns:1fr;justify-items:start;align-content:start;min-height:190px}}
+</style>
+<section class="band" id="drivers" style="padding-top:16px"><div class="w" id="drv">
+  <button class="d" id="d0" type="button" style="--c:var(--c0)"><span class="ini" id="d0i">1</span><span><span class="nm" id="d0n">Autista 1</span><span class="st" id="d0s">Tocca per iniziare</span></span><span class="tt" id="d0t">—</span></button>
+  <button class="d" id="d1" type="button" style="--c:var(--c1)"><span class="ini" id="d1i">2</span><span><span class="nm" id="d1n">Autista 2</span><span class="st" id="d1s">Tocca per iniziare</span></span><span class="tt" id="d1t">—</span></button>
+  <button class="d" id="d2" type="button" style="--c:var(--c2)"><span class="ini" id="d2i">3</span><span><span class="nm" id="d2n">Autista 3</span><span class="st" id="d2s">Tocca per iniziare</span></span><span class="tt" id="d2t">—</span></button>
+</div></section>
+
+<style>
+#sum h2,#reg h2,#set h2{font-size:26px;margin-bottom:14px}
+.sh{font-size:17px;margin:26px 0 10px}
+.fig{display:flex;flex-wrap:wrap;gap:14px 36px}
+.fig b{display:block;font-size:32px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.fig span{font-size:14px;color:var(--mut)}
+.fig.f2{margin-top:16px;gap:10px 28px}
+.fig.f2 b{font-size:20px}
+.tl{margin:0}
+.ln{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;align-items:center;margin:6px 0}
+.lnm{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk{position:relative;height:24px;background:var(--pn);border-radius:6px;overflow:hidden}
+.trk i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--c)}
+.ax{position:relative;height:20px;margin:4px 0 0 calc(6.5em + 10px);font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.ax span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 3em 14px;gap:12px;align-items:center;width:100%;padding:12px 0;border:0;border-top:1px solid var(--ln);background:none;text-align:left;cursor:pointer}
+.row:active{background:var(--pn)}
+.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+.bar{position:relative;display:block;height:14px;border-radius:7px;background:var(--ln)}
+.bar i{display:block;height:100%;background:var(--c);border-radius:7px}
+.bar::after{content:"";position:absolute;left:33.33%;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55}
+.pc{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.chev{color:var(--mut);font-size:22px;line-height:1}
+.note{font-size:14px;color:var(--mut);margin:10px 0 0}
+</style>
+<section class="band" id="sum" style="border-top:1px solid var(--ln)"><div class="w">
+  <h2>Riepilogo del viaggio</h2>
+  <div id="sum-b"><p class="mut">Il riepilogo compare dopo il primo tratto di guida.</p></div>
+</div></section>
+
+<style>
+#reg .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+#reg .hd h2{margin:0}
+.day{font-size:17px;margin:20px 0 4px}
+.it{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:58px;padding:8px 6px;border:0;border-bottom:1px solid var(--ln);background:none;text-align:left;cursor:pointer}
+.it:active{background:var(--pn)}
+.it .dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it small{display:block;color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .du{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gap{margin:0;padding:6px 6px 6px 30px;color:var(--mut);font-size:14px;border-bottom:1px solid var(--ln)}
+</style>
+<section class="band" id="reg" style="border-top:1px solid var(--ln)"><div class="w">
+  <div class="hd"><h2>Registro</h2><button class="btn" id="add" type="button">Aggiungi un tratto dimenticato</button></div>
+  <p class="mut" style="margin:0 0 4px;font-size:14px">Tocca un tratto per correggere orari o autista, o per eliminarlo.</p>
+  <div id="log"><p class="mut">Ancora nessun tratto: compare qui appena qualcuno tocca il suo nome.</p></div>
+</div></section>
+
+<style>
+#set{border-top:1px solid var(--ln);padding-bottom:max(110px,env(safe-area-inset-bottom,0px))}
+.names{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:16px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut);margin-bottom:4px}
+label i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px}
+input,select,textarea{width:100%;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--ln);background:var(--bg)}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px;margin:18px 0 0;color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}
+.chk input{width:24px;height:24px;min-height:0;padding:0;flex:none;accent-color:var(--c0)}
+.locr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:6px}
+.locr p{margin:0;font-size:14px;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#cpx{margin-top:12px;min-height:160px;font-size:14px}
+#sync{font-size:14px;margin-top:20px}
+.ar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 0;border-top:1px solid var(--ln)}
+.ar small{display:block;color:var(--mut);font-size:14px}
+.ar .acts{margin:0}
+</style>
+<section class="band" id="set"><div class="w">
+  <h2>Nomi e impostazioni</h2>
+  <div class="names">
+    <div style="--c:var(--c0)"><label for="n0"><i></i>Autista blu</label><input id="n0" maxlength="24" autocomplete="off" placeholder="Autista 1"></div>
+    <div style="--c:var(--c1)"><label for="n1"><i></i>Autista rosso</label><input id="n1" maxlength="24" autocomplete="off" placeholder="Autista 2"></div>
+    <div style="--c:var(--c2)"><label for="n2"><i></i>Autista giallo</label><input id="n2" maxlength="24" autocomplete="off" placeholder="Autista 3"></div>
+  </div>
+  <div style="max-width:260px"><label for="pz">Suggerisci una pausa dopo (minuti di guida)</label><input id="pz" type="number" min="30" max="600" step="15" inputmode="numeric"></div>
+  <label class="chk" for="loc"><input type="checkbox" id="loc">Salva il luogo di inizio e fine di ogni tratto</label>
+  <div class="locr"><button class="btn" id="loct" type="button">Prova la posizione adesso</button><p id="locm"></p></div>
+  <div class="acts">
+    <button class="btn pri" id="cp" type="button">Copia il riepilogo</button>
+    <button class="btn" id="end2" type="button">Termina il viaggio</button>
+    <button class="btn" id="bk" type="button">Salva un backup</button>
+    <button class="btn" id="rb" type="button">Ripristina un backup</button>
+    <button class="btn bad" id="rst" type="button">Nuovo viaggio</button>
+  </div>
+  <input id="rbf" type="file" accept=".json,application/json" hidden>
+  <textarea id="cpx" readonly hidden aria-label="Testo da copiare"></textarea>
+  <p class="mut" id="sync">I dati restano su questo telefono, dentro l'app.</p>
+  <div id="arch" hidden>
+    <h3 class="sh">Viaggi precedenti</h3>
+    <div id="arch-l"></div>
+  </div>
+</div></section>
+
+<style>
+dialog{background:var(--pn);color:var(--ink);border:0;border-radius:18px;padding:22px;width:min(440px,calc(100% - 32px));max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgb(0 0 0/.65)}
+dialog h2{font-size:26px;margin-bottom:16px}
+dialog label{margin-top:12px}
+.err{color:#ff8b8f;font-weight:700;margin:10px 0 0}
+.err:empty{display:none}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+.hint a{color:var(--ink)}
+#dr{width:min(600px,calc(100% - 24px))}
+.drh{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.drh i{width:18px;height:18px;border-radius:50%;background:var(--c);flex:none}
+.drh h2{margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px 20px}
+.dfig b{display:block;font-size:22px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.dfig span{font-size:14px;color:var(--mut)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 32px));display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:14px;background:var(--ink);color:var(--dk);box-shadow:0 8px 30px rgb(0 0 0/.45);z-index:5}
+#t-msg{flex:1;font-weight:700}
+#t-un{background:var(--dk);color:var(--ink);border-color:var(--dk)}
+</style>
+<dialog id="ed" aria-labelledby="ed-t">
+  <h2 id="ed-t">Correggi il tratto</h2>
+  <label for="ed-d">Autista</label><select id="ed-d"></select>
+  <label for="ed-s">Inizio</label><input id="ed-s" type="datetime-local">
+  <label for="ed-e">Fine</label><input id="ed-e" type="datetime-local">
+  <p class="hint" id="ed-h"></p>
+  <p class="hint" id="ed-pl"></p>
+  <p class="err" id="ed-x" role="alert"></p>
+  <div class="acts"><button class="btn bad" id="ed-del" type="button">Elimina</button><span style="flex:1"></span><button class="btn" id="ed-no" type="button">Annulla</button><button class="btn pri" id="ed-ok" type="button">Salva</button></div>
+</dialog>
+<dialog id="rs" aria-labelledby="rs-t">
+  <h2 id="rs-t">Nuovo viaggio?</h2>
+  <p>Il viaggio attuale finisce nei «Viaggi precedenti», in fondo alle impostazioni, e si riparte da zero. I nomi restano.</p>
+  <div class="acts"><span style="flex:1"></span><button class="btn" id="rs-no" type="button">Annulla</button><button class="btn pri" id="rs-ok" type="button">Inizia un nuovo viaggio</button></div>
+</dialog>
+<dialog id="dr" aria-labelledby="dr-t">
+  <div class="drh"><i></i><h2 id="dr-t">Autista</h2><button class="btn" id="dr-x" type="button">Chiudi</button></div>
+  <div id="dr-b"></div>
+</dialog>
+<div id="toast" role="status" hidden><span id="t-msg"></span><button class="btn" id="t-un" type="button">Annulla</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='oreGuida.v1';
+const COLS=['var(--c0)','var(--c1)','var(--c2)'];
+const DEFN=['Autista 1','Autista 2','Autista 3'];
+const MIN=60000,HOUR=3600000;
+const pad=v=>String(v).padStart(2,'0');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FRAMED=(()=>{try{return window.top!==window}catch(e){return true}})();
+
+/* ---------- data ---------- */
+function okTz(z){if(typeof z!=='string'||!z||z.length>64)return false;try{new Intl.DateTimeFormat('it-IT',{timeZone:z});return true}catch(e){return false}}
+function tzNow(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||undefined}catch(e){return undefined}}
+function normPt(p){
+  if(!p||!isFinite(p.la)||!isFinite(p.lo)||Math.abs(p.la)>90||Math.abs(p.lo)>180)return undefined;
+  const q={la:+p.la,lo:+p.lo};
+  if(isFinite(p.ac))q.ac=Math.round(p.ac);
+  if(typeof p.n==='string')q.n=p.n.slice(0,60);
+  if(typeof p.cc==='string')q.cc=p.cc.slice(0,2).toUpperCase();
+  return q;
+}
+function normStints(a){
+  return (Array.isArray(a)?a:[]).filter(x=>x&&isFinite(x.s)&&x.d>=0&&x.d<3).map(x=>{
+    const y={id:String(x.id||uid()).slice(0,40),d:x.d|0,s:+x.s,e:x.e==null?null:+x.e};
+    if(okTz(x.zs))y.zs=x.zs;
+    if(y.e!=null&&okTz(x.ze))y.ze=x.ze;
+    const ps=normPt(x.ps),pe=y.e!=null?normPt(x.pe):undefined;
+    if(ps)y.ps=ps;if(pe)y.pe=pe;
+    return y;
+  }).sort((a,b)=>a.s-b.s);
+}
+const normNames=a=>[0,1,2].map(i=>String((Array.isArray(a)&&a[i])||'').slice(0,24));
+function norm(t){
+  t=t||{};
+  const p=Math.round(+t.pause),stints=normStints(t.stints);
+  const ended=t.ended&&isFinite(t.ended)&&!stints.some(x=>x.e==null)?+t.ended:null;
+  const archive=(Array.isArray(t.archive)?t.archive:[]).slice(0,20).map(a=>({id:String((a&&a.id)||uid()).slice(0,40),names:normNames(a&&a.names),stints:normStints(a&&a.stints).filter(x=>x.e!=null),ended:+(a&&a.ended)||0})).filter(a=>a.stints.length);
+  return {v:2,names:normNames(t.names),pause:p>=30&&p<=600?p:120,loc:t.loc!==false,stints,ended,archive,u:+t.u||0};
+}
+let lsOK=true;
+function loadLocal(){try{const t=JSON.parse(localStorage.getItem(KEY)||'null');if(t)return norm(t)}catch(e){lsOK=false}return norm({})}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));lsOK=true}catch(e){lsOK=false}}
+let S=loadLocal();
+
+/* ---------- helpers ---------- */
+const nm=(i,names)=>((names||S.names)[i]||'').trim()||DEFN[i];
+const open=()=>S.stints.find(x=>x.e==null);
+const dur=(x,n)=>Math.max(0,(x.e??n)-x.s);
+function fmtH(ms){const m=Math.floor(Math.max(0,ms)/MIN),h=Math.floor(m/60);return h?`${h}\u00a0h\u00a0${pad(m%60)}\u00a0min`:`${m}\u00a0min`}
+function clock(ms){const s=Math.floor(Math.max(0,ms)/1000);return `${Math.floor(s/3600)}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`}
+const hm=ts=>new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+function offL(ts,tz){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:tz||undefined,timeZoneName:'shortOffset'}).formatToParts(ts).find(x=>x.type==='timeZoneName');return p?p.value.replace('GMT','UTC'):''}catch(e){return ''}}
+let MZ=false,MC=false;
+function calcMZ(){const z=new Set();S.stints.forEach(x=>{z.add(offL(x.s,x.zs));if(x.e!=null)z.add(offL(x.e,x.ze))});MZ=z.size>1}
+function calcMC(){const c=new Set();S.stints.forEach(x=>[x.ps,x.pe].forEach(p=>{if(p&&p.cc)c.add(p.cc)}));MC=c.size>1}
+function hmz(ts,tz){let t;try{t=new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:tz||undefined})}catch(e){t=hm(ts)}return MZ?t+'\u00a0'+offL(ts,tz):t}
+const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
+const dshort=ts=>new Date(ts).toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'});
+function dayLabel(ts){
+  const n=new Date(),y=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1);
+  if(dayKey(ts)===dayKey(n))return 'Oggi';
+  if(dayKey(ts)===dayKey(y))return 'Ieri';
+  const s=new Date(ts).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+  return s.charAt(0).toUpperCase()+s.slice(1);
+}
+const toInput=ts=>{const d=new Date(ts);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+function place(p){if(!p)return '';if(p.n)return p.n+(MC&&p.cc?` (${p.cc})`:'');return `${p.la.toFixed(3)}, ${p.lo.toFixed(3)}`}
+function route(x){const a=place(x.ps),b=place(x.pe);if(a&&b)return `${a} → ${b}`;if(a)return `da ${a}`;if(b)return `fino a ${b}`;return ''}
+const mapUrl=p=>`https://maps.apple.com/?ll=${p.la},${p.lo}&q=${encodeURIComponent(p.n||'Tappa')}`;
+const plural=(n,a,b)=>n===1?`1 ${a}`:`${n} ${b}`;
+
+function stats(n,stints){
+  const st=[...stints].sort((a,b)=>a.s-b.s);
+  const per=[0,1,2].map(()=>({t:0,c:0,m:0,last:null}));
+  let drive=0,stops=0,ns=0,changes=0,longest=null;
+  st.forEach((x,k)=>{
+    const d=dur(x,n),p=per[x.d];p.t+=d;p.c++;p.m=Math.max(p.m,d);p.last=x;drive+=d;
+    if(!longest||d>dur(longest,n))longest=x;
+    if(k){const pv=st[k-1];if(pv.d!==x.d)changes++;if(pv.e!=null){const g=x.s-pv.e;if(g>=MIN){stops+=g;ns++}}}
+  });
+  const first=st[0],last=st[st.length-1],end=last?(last.e??n):0;
+  return {st,per,drive,stops,ns,changes,longest,first,last,end,span:first?end-first.s:0};
+}
+function rangeLabel(T){return dayKey(T.first.s)===dayKey(T.end)?dshort(T.first.s):`${dshort(T.first.s)} – ${dshort(T.end)}`}
+function suggest(T,n){
+  if(S.ended||open()||!T.st.length)return -1;
+  const lastD=T.last.d;
+  const c=[0,1,2].filter(i=>i!==lastD).sort((a,b)=>(T.per[a].t-T.per[b].t)||((T.per[b].last?n-T.per[b].last.e:1e15)-(T.per[a].last?n-T.per[a].last.e:1e15)));
+  return c[0];
+}
+
+/* ---------- timeline ---------- */
+function timeline(st,t0,t1,lanes,n,live){
+  const span=Math.max(t1-t0,MIN),pc=t=>Math.min(100,Math.max(0,(t-t0)/span*100));
+  let h='<div class="tl">';
+  lanes.forEach(i=>{
+    h+=`<div class="ln" style="--c:${COLS[i]}"><span class="lnm">${esc(nm(i))}</span><div class="trk">`+
+      st.filter(x=>x.d===i).map(x=>{const a=pc(x.s),b=pc(x.e??n);return `<i style="left:${a.toFixed(2)}%;width:${Math.max(.8,b-a).toFixed(2)}%"></i>`}).join('')+'</div></div>';
+  });
+  const stepH=[1,2,3,4,6,12,24].find(s=>span/(s*HOUR)<=4)||48;
+  const ticks=[];const d0=new Date(t0);d0.setMinutes(0,0,0);
+  for(let t=d0.getTime()+HOUR,k=0;t<t1&&k<400;t+=HOUR,k++){const d=new Date(t);if(d.getHours()%Math.min(stepH,24)===0&&(stepH<48||d.getDate()%2===0))ticks.push(t)}
+  let ax=`<span style="left:0;transform:none">${hm(t0)}</span><span style="left:100%;transform:translateX(-100%)">${live?'ora':hm(t1)}</span>`;
+  ticks.filter(t=>pc(t)>24&&pc(t)<76).forEach(t=>{const d=new Date(t);ax+=`<span style="left:${pc(t).toFixed(2)}%">${d.getHours()===0?esc(d.toLocaleDateString('it-IT',{day:'numeric',month:'short'})):pad(d.getHours())+':00'}</span>`});
+  return h+`<div class="ax">${ax}</div></div>`;
+}
+
+/* ---------- rendering ---------- */
+let lastMin=-1;
+function tick(force){
+  const n=Date.now(),T=stats(n,S.stints);
+  renderHero(n,T);
+  const m=Math.floor(n/MIN);
+  if(force||m!==lastMin){lastMin=m;renderSum(T,n);if(drOpen>=0)renderDr()}
+  const lv=$('lv'),o=open();if(lv&&o)lv.textContent=fmtH(n-o.s);
+}
+function renderHero(n,T){
+  const o=open(),hero=$('hero'),lastClosed=[...S.stints].filter(x=>x.e!=null).sort((a,b)=>b.e-a.e)[0];
+  const sug=suggest(T,n);
+  $('h-warn').hidden=true;$('h-sug').hidden=true;
+  $('stop').hidden=!o;
+  $('endb').hidden=!!(o||S.ended||!S.stints.length);
+  $('resb').hidden=!S.ended;
+  $('drivers').hidden=!!(o||S.ended);
+  $('h-clk').classList.toggle('sm',!!S.ended);
+  hero.className='band';hero.style.removeProperty('--c');
+  if(o){
+    hero.className='band on';hero.style.setProperty('--c',COLS[o.d]);
+    $('h-lab').textContent='Alla guida';
+    $('h-nm').textContent=nm(o.d);
+    $('h-clk').hidden=false;$('h-clk').textContent=clock(n-o.s);
+    $('h-sub').textContent=`al volante dalle ${hmz(o.s,o.zs)}`+(o.ps?` · partito da ${place(o.ps)}`:'');
+    if(n-o.s>=S.pause*MIN){$('h-warn').hidden=false;$('h-warn').textContent=`Più di ${fmtH(S.pause*MIN)} di fila: è ora di una pausa.`}
+  }else if(S.ended&&T.st.length){
+    $('h-lab').textContent='Viaggio concluso';
+    $('h-nm').textContent=rangeLabel(T);
+    $('h-clk').hidden=false;$('h-clk').textContent=fmtH(T.drive);
+    $('h-sub').textContent=`di guida in ${fmtH(T.span)} di viaggio, con ${plural(T.ns,'sosta','soste')}.`;
+  }else if(lastClosed){
+    $('h-lab').textContent='Nessuno alla guida';
+    $('h-nm').textContent='Sosta';
+    $('h-clk').hidden=false;$('h-clk').textContent=clock(n-lastClosed.e);
+    $('h-sub').textContent=`ultimo alla guida: ${nm(lastClosed.d)}, fino alle ${hmz(lastClosed.e,lastClosed.ze)}`+(lastClosed.pe?` a ${place(lastClosed.pe)}`:'');
+    if(sug>=0){
+      const p=T.per[sug],why=p.t?`ha guidato meno (${fmtH(p.t)})`:'non ha ancora guidato';
+      const el=$('h-sug');el.hidden=false;el.style.setProperty('--s',COLS[sug]);
+      el.innerHTML=`<i></i>Prossimo turno consigliato: ${esc(nm(sug))}, che ${why}.`;
+    }
+  }else{
+    $('h-lab').textContent='Pronti a partire';
+    $('h-nm').textContent='Nessuno alla guida';
+    $('h-clk').hidden=true;
+    $('h-sub').textContent='Chi si mette al volante tocca il proprio nome qui sotto.';
+  }
+  [0,1,2].forEach(i=>{
+    const name=nm(i),t=T.per[i].t;
+    $('d'+i+'n').textContent=name;
+    $('d'+i+'i').textContent=name.charAt(0).toUpperCase()||String(i+1);
+    $('d'+i+'s').textContent=sug===i?'Consigliato · tocca per iniziare':'Tocca per iniziare';
+    $('d'+i+'t').textContent=t?fmtH(t):'—';
+    $('d'+i).classList.toggle('sug',sug===i);
+  });
+}
+
+function renderSum(T,n){
+  const box=$('sum-b');
+  if(!T.st.length){box.innerHTML='<p class="mut">Il riepilogo compare dopo il primo tratto di guida.</p>';return}
+  const live=!!open()&&!S.ended;
+  const avgSt=T.drive/T.st.length,avgStop=T.ns?T.stops/T.ns:0;
+  let h=`<div class="fig">
+    <div><b>${fmtH(T.drive)}</b><span>guida totale</span></div>
+    <div><b>${fmtH(T.stops)}</b><span>in ${plural(T.ns,'sosta','soste')}</span></div>
+    <div><b>${fmtH(T.span)}</b><span>durata del viaggio, dal ${esc(dshort(T.first.s))} alle ${hmz(T.first.s,T.first.zs)}</span></div>
+  </div>
+  <div class="fig f2">
+    <div><b>${fmtH(avgSt)}</b><span>tratto medio</span></div>
+    <div><b>${T.ns?fmtH(avgStop):'—'}</b><span>sosta media</span></div>
+    <div><b>${T.changes}</b><span>cambi alla guida</span></div>
+    <div><b>${fmtH(dur(T.longest,n))}</b><span>tratto più lungo, di ${esc(nm(T.longest.d))}</span></div>
+  </div>
+  <h3 class="sh">Chi ha guidato, e quando</h3>`+timeline(T.st,T.first.s,T.end,[0,1,2],n,live)+
+  '<h3 class="sh">Quota di ciascuno</h3>'+
+  [0,1,2].map(i=>{
+    const p=T.per[i],pc=T.drive?Math.round(p.t/T.drive*100):0;
+    const sub=p.c?`${fmtH(p.t)} · ${plural(p.c,'tratto','tratti')}`:'non ha ancora guidato';
+    return `<button class="row" type="button" data-d="${i}" style="--c:${COLS[i]}"><span><b>${esc(nm(i))}</b><small>${sub}</small></span><span class="bar"><i style="width:${pc}%"></i></span><span class="pc">${pc}%</span><span class="chev" aria-hidden="true">›</span></button>`;
+  }).join('')+
+  '<p class="note">La tacca bianca segna la quota alla pari, un terzo a testa. Tocca un nome per vedere i suoi tratti.</p>';
+  box.innerHTML=h;
+}
+
+function renderLog(){
+  const n=Date.now(),st=[...S.stints].sort((a,b)=>b.s-a.s),box=$('log');
+  if(!st.length){box.innerHTML='<p class="mut">Ancora nessun tratto: compare qui appena qualcuno tocca il suo nome.</p>';return}
+  let h='',day='';
+  st.forEach((x,k)=>{
+    const dk=dayKey(x.s);
+    if(dk!==day){day=dk;h+=`<h3 class="day">${esc(dayLabel(x.s))}</h3>`}
+    const r=route(x);
+    h+=`<button class="it" type="button" data-id="${esc(x.id)}" style="--c:${COLS[x.d]}"><i class="dot"></i><span><b>${esc(nm(x.d))}</b><small>${hmz(x.s,x.zs)} – ${x.e==null?'in corso':hmz(x.e,x.ze)}</small>${r?`<small>${esc(r)}</small>`:''}</span><span class="du"${x.e==null?' id="lv"':''}>${fmtH(dur(x,n))}</span></button>`;
+    const pv=st[k+1];
+    if(pv&&pv.e!=null){const g=x.s-pv.e;if(g>=MIN)h+=`<p class="gap">Sosta di ${fmtH(g)}</p>`}
+  });
+  box.innerHTML=h;
+}
+
+let locMsg='';
+function renderSet(){
+  [0,1,2].forEach(i=>{const el=$('n'+i);if(document.activeElement!==el)el.value=S.names[i]});
+  if(document.activeElement!==$('pz'))$('pz').value=S.pause;
+  $('loc').checked=S.loc;
+  $('loct').hidden=FRAMED||!S.loc;
+  $('locm').textContent=FRAMED?"In questa anteprima il luogo non si può salvare: funziona nell'app installata.":locMsg;
+  $('end2').textContent=S.ended?'Riprendi il viaggio':'Termina il viaggio';
+  $('end2').hidden=!S.stints.length;
+  $('bk').hidden=FRAMED;
+  $('sync').textContent=lsOK?"I dati restano su questo telefono, dentro l'app: non servono rete né account. Un backup ogni tanto ti protegge se il telefono si rompe.":"Attenzione: questo browser non riesce a salvare i dati. Usa l'app installata dalla schermata Home.";
+}
+function renderArch(){
+  $('arch').hidden=!S.archive.length;
+  $('arch-l').innerHTML=S.archive.map(a=>{
+    const T=stats(Date.now(),a.stints);
+    const per=[0,1,2].filter(i=>T.per[i].c).map(i=>`${esc(nm(i,a.names))} ${fmtH(T.per[i].t)}`).join(' · ');
+    return `<div class="ar"><div><b>${esc(rangeLabel(T))} · ${fmtH(T.drive)} di guida</b><small>${per}</small></div><div class="acts"><button class="btn" type="button" data-cp="${esc(a.id)}">Copia riepilogo</button><button class="btn bad" type="button" data-del="${esc(a.id)}">Elimina</button></div></div>`;
+  }).join('');
+}
+function renderAll(){calcMZ();calcMC();tick(true);renderLog();renderSet();renderArch()}
+
+/* ---------- changes ---------- */
+function save(){S.u=Date.now();saveLocal();renderAll()}
+let tT=0,undoFn=null;
+function toast(msg,undo){
+  $('t-msg').textContent=msg;undoFn=undo||null;$('t-un').hidden=!undo;$('toast').hidden=false;
+  clearTimeout(tT);tT=setTimeout(()=>{$('toast').hidden=true;undoFn=null},undo?8000:3500);
+}
+$('t-un').addEventListener('click',()=>{const f=undoFn;undoFn=null;if(f){f();toast('Annullato')}});
+
+/* ---------- position ---------- */
+function grabPos(id,which,cb){
+  if(FRAMED||!S.loc||!navigator.geolocation)return;
+  try{
+    navigator.geolocation.getCurrentPosition(p=>{
+      const x=S.stints.find(t=>t.id===id);
+      const pt={la:+p.coords.latitude.toFixed(5),lo:+p.coords.longitude.toFixed(5),ac:Math.round(p.coords.accuracy||0)};
+      if(cb)cb(pt);
+      if(!x||(which==='pe'&&x.e==null))return;
+      x[which]=pt;locMsg='';save();geoQueue();
+    },err=>{
+      locMsg=err&&err.code===1?'Posizione negata: abilitala in Impostazioni › Privacy e sicurezza › Localizzazione.':'Posizione non disponibile in questo momento: il tratto è salvato lo stesso.';
+      if(cb)cb(null);renderSet();
+    },{enableHighAccuracy:true,timeout:20000,maximumAge:15000});
+  }catch(e){}
+}
+let geoBusy=false;
+async function nameFor(pt){
+  const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pt.la}&lon=${pt.lo}&zoom=13&accept-language=it`,{headers:{Accept:'application/json'}});
+  if(!r.ok)return {n:''};
+  const j=await r.json(),a=(j&&j.address)||{};
+  return {n:String(a.city||a.town||a.village||a.hamlet||a.suburb||a.municipality||a.county||a.state||'').slice(0,60),cc:String(a.country_code||'').slice(0,2).toUpperCase()};
+}
+async function geoQueue(){
+  if(FRAMED||geoBusy||navigator.onLine===false)return;
+  geoBusy=true;
+  try{
+    for(let k=0;k<40;k++){
+      const pt=S.stints.flatMap(x=>[x.ps,x.pe]).find(p=>p&&p.n==null);
+      if(!pt)break;
+      let res;try{res=await nameFor(pt)}catch(e){break}
+      pt.n=res.n;if(res.cc)pt.cc=res.cc;
+      S.u=Date.now();saveLocal();renderAll();
+      await new Promise(r=>setTimeout(r,1200));
+    }
+  }finally{geoBusy=false}
+}
+
+/* ---------- taps ---------- */
+let lastTap=0;
+function tap(i){
+  const n=Date.now();
+  if(S.ended||n-lastTap<1200)return;
+  const o=open();
+  if(o&&o.d!==i)return;
+  lastTap=n;
+  const prev=clone(S);let msg,id,which;
+  if(o){o.e=n;const z=tzNow();if(z)o.ze=z;msg=`${nm(i)} ha finito: ${fmtH(n-o.s)} di guida`;id=o.id;which='pe'}
+  else{const x={id:uid(),d:i,s:n,e:null},z=tzNow();if(z)x.zs=z;S.stints.push(x);msg=`${nm(i)} al volante`;id=x.id;which='ps'}
+  try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+  save();grabPos(id,which);
+  toast(msg,()=>{S=prev;save()});
+}
+[0,1,2].forEach(i=>$('d'+i).addEventListener('click',()=>tap(i)));
+$('stop').addEventListener('click',()=>{const o=open();if(o)tap(o.d)});
+
+function endTrip(){
+  if(S.ended||!S.stints.length)return;
+  const n=Date.now(),prev=clone(S),o=open();
+  if(o){o.e=n;const z=tzNow();if(z)o.ze=z}
+  S.ended=n;save();
+  if(o)grabPos(o.id,'pe');
+  toast('Viaggio concluso: il riepilogo è qui sotto',()=>{S=prev;save()});
+}
+function resumeTrip(){if(!S.ended)return;const prev=S.ended;S.ended=null;save();toast('Viaggio ripreso',()=>{S.ended=prev;save()})}
+$('endb').addEventListener('click',endTrip);
+$('resb').addEventListener('click',resumeTrip);
+$('end2').addEventListener('click',()=>S.ended?resumeTrip():endTrip());
+
+/* ---------- dialogs ---------- */
+function showDlg(d){try{d.showModal()}catch(e){d.setAttribute('open','')}}
+function closeDlg(d){try{d.close()}catch(e){d.removeAttribute('open')}}
+
+let edId=null;
+function openEd(id){
+  const x=id?S.stints.find(s=>s.id===id):null;
+  if(id&&!x)return;
+  edId=id;const n=Date.now(),o=open();
+  $('ed-d').innerHTML=[0,1,2].map(i=>`<option value="${i}">${esc(nm(i))}</option>`).join('');
+  $('ed-t').textContent=x?'Correggi il tratto':'Aggiungi un tratto';
+  $('ed-del').hidden=!x;$('ed-x').textContent='';
+  if(x){$('ed-d').value=x.d;$('ed-s').value=toInput(x.s);$('ed-e').value=x.e==null?'':toInput(x.e)}
+  else{
+    const lastEnd=Math.max(0,...S.stints.map(s=>s.e??0)),s=lastEnd&&lastEnd<n?lastEnd:n-60*MIN;
+    $('ed-d').value=0;$('ed-s').value=toInput(s);$('ed-e').value=toInput(n);
+  }
+  const canOpen=!S.ended&&(x?x.e==null||!o:!o);
+  $('ed-h').textContent=(canOpen?'Lascia vuota la fine se sta ancora guidando. ':'')+(MZ?`Orari nel fuso attuale del telefono (${offL(n)}).`:'');
+  const pl=[];
+  if(x&&x.ps)pl.push(`Partenza: <a href="${esc(mapUrl(x.ps))}" target="_blank" rel="noopener">${esc(place(x.ps))}</a>`);
+  if(x&&x.pe)pl.push(`Arrivo: <a href="${esc(mapUrl(x.pe))}" target="_blank" rel="noopener">${esc(place(x.pe))}</a>`);
+  $('ed-pl').innerHTML=pl.join(' · ');$('ed-pl').hidden=!pl.length;
+  showDlg($('ed'));
+}
+function saveEd(){
+  const n=Date.now(),err=t=>{$('ed-x').textContent=t};
+  const d=+$('ed-d').value,sv=$('ed-s').value,ev=$('ed-e').value;
+  const s=sv?new Date(sv).getTime():NaN,e=ev?new Date(ev).getTime():null;
+  const self=edId?S.stints.find(x=>x.id===edId):null,o=open();
+  if(!isFinite(s))return err("Indica l'ora di inizio.");
+  if(s>n+MIN)return err("L'inizio non può essere nel futuro.");
+  if(e==null){
+    if(S.ended)return err("Il viaggio è concluso: indica l'ora di fine, oppure riprendi il viaggio.");
+    if(o&&o!==self)return err(`Indica l'ora di fine: alla guida c'è già ${nm(o.d)}.`);
+  }else{
+    if(!isFinite(e))return err("Controlla l'ora di fine.");
+    if(e<=s)return err("La fine deve venire dopo l'inizio.");
+    if(e>n+MIN)return err('La fine non può essere nel futuro.');
+  }
+  const eEff=e??n;
+  for(const b of S.stints){
+    if(b===self)continue;
+    if(s<(b.e??n)&&b.s<eEff)return err(`Si sovrappone al tratto di ${nm(b.d)} (${hmz(b.s,b.zs)} – ${b.e==null?'in corso':hmz(b.e,b.ze)}).`);
+  }
+  const prev=clone(S),z=tzNow(),x=self||{id:uid()};
+  x.d=d;x.s=s;x.e=e;delete x.zs;delete x.ze;if(z){x.zs=z;if(e!=null)x.ze=z}
+  if(e==null)delete x.pe;
+  if(!self)S.stints.push(x);
+  S.stints.sort((a,b)=>a.s-b.s);
+  closeDlg($('ed'));save();
+  toast(self?'Tratto corretto':'Tratto aggiunto',()=>{S=prev;save()});
+}
+$('ed-ok').addEventListener('click',saveEd);
+$('ed-no').addEventListener('click',()=>closeDlg($('ed')));
+$('ed-del').addEventListener('click',()=>{
+  const prev=clone(S);
+  S.stints=S.stints.filter(x=>x.id!==edId);
+  if(!S.stints.length)S.ended=null;
+  closeDlg($('ed'));save();
+  toast('Tratto eliminato',()=>{S=prev;save()});
+});
+$('log').addEventListener('click',e=>{const b=e.target.closest('.it');if(b)openEd(b.dataset.id)});
+$('add').addEventListener('click',()=>openEd(null));
+
+let drOpen=-1;
+function renderDr(){
+  const i=drOpen;if(i<0)return;
+  const n=Date.now(),T=stats(n,S.stints),p=T.per[i],o=open(),mine=T.st.filter(x=>x.d===i);
+  const pc=T.drive?Math.round(p.t/T.drive*100):0;
+  $('dr').style.setProperty('--c',COLS[i]);
+  $('dr-t').textContent=nm(i);
+  let now='non ha ancora guidato';
+  if(o&&o.d===i)now=`al volante da ${fmtH(n-o.s)}`;
+  else if(p.last&&p.last.e!=null)now=S.ended?`ultimo tratto finito alle ${hmz(p.last.e,p.last.ze)}`:`riposa da ${fmtH(n-p.last.e)}`;
+  const figs=[[fmtH(p.t),'guida totale'],[pc+'%','del viaggio'],[String(p.c),p.c===1?'tratto':'tratti'],[p.c?fmtH(p.t/p.c):'—','tratto medio'],[p.c?fmtH(p.m):'—','tratto più lungo'],[now,'adesso']];
+  let h=`<div class="dfig">${figs.map(([a,b])=>`<div><b>${esc(a)}</b><span>${b}</span></div>`).join('')}</div>`;
+  if(mine.length){
+    h+='<h3 class="sh">Quando ha guidato</h3>'+timeline(mine,T.first.s,T.end,[i],n,!!o&&!S.ended);
+    h+='<h3 class="sh">I suoi tratti</h3>'+mine.map(x=>{const r=route(x);return `<button class="it" type="button" data-id="${esc(x.id)}" style="--c:${COLS[i]}"><i class="dot"></i><span><b>${esc(dshort(x.s))}, ${hmz(x.s,x.zs)} – ${x.e==null?'in corso':hmz(x.e,x.ze)}</b><small>${esc(r||'luogo non registrato')}</small></span><span class="du">${fmtH(dur(x,n))}</span></button>`}).join('');
+  }
+  $('dr-b').innerHTML=h;
+}
+function openDr(i){drOpen=i;renderDr();showDlg($('dr'))}
+$('dr').addEventListener('close',()=>{drOpen=-1});
+$('dr-x').addEventListener('click',()=>{closeDlg($('dr'));drOpen=-1});
+$('dr-b').addEventListener('click',e=>{const b=e.target.closest('.it');if(b){closeDlg($('dr'));drOpen=-1;openEd(b.dataset.id)}});
+$('sum-b').addEventListener('click',e=>{const b=e.target.closest('.row');if(b)openDr(+b.dataset.d)});
+
+/* ---------- settings ---------- */
+let nT=0;
+[0,1,2].forEach(i=>$('n'+i).addEventListener('input',e=>{
+  S.names[i]=e.target.value.slice(0,24);tick(true);
+  clearTimeout(nT);nT=setTimeout(save,700);
+}));
+$('pz').addEventListener('change',e=>{const v=Math.round(+e.target.value);S.pause=v>=30&&v<=600?v:120;save()});
+$('loc').addEventListener('change',e=>{S.loc=e.target.checked;save()});
+$('loct').addEventListener('click',()=>{
+  if(!navigator.geolocation){locMsg='Questo browser non dà la posizione.';renderSet();return}
+  locMsg='Cerco la posizione…';renderSet();
+  grabPos('-','ps',async pt=>{
+    if(!pt)return;
+    locMsg=`Posizione trovata, precisione circa ${pt.ac} m.`;renderSet();
+    try{const r=await nameFor(pt);if(r.n){locMsg=`Posizione trovata: ${r.n} (precisione circa ${pt.ac} m).`;renderSet()}}catch(e){}
+  });
+});
+$('go-set').addEventListener('click',()=>{$('set').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('n0').focus({preventScroll:true}),450)});
+
+function summaryText(trip){
+  const n=Date.now(),T=stats(n,trip.stints),N=i=>nm(i,trip.names);
+  if(!T.st.length)return 'Ore di guida: nessun tratto registrato.';
+  const L=[`Ore di guida: viaggio del ${rangeLabel(T)}, partenza alle ${hmz(T.first.s,T.first.zs)}`,''];
+  [0,1,2].forEach(i=>{const p=T.per[i];if(p.c)L.push(`${N(i)}: ${fmtH(p.t)} (${plural(p.c,'tratto','tratti')}, il più lungo ${fmtH(p.m)})`)});
+  L.push('',`Guida totale: ${fmtH(T.drive)}`,`Soste: ${fmtH(T.stops)} (${T.ns})`,`Durata del viaggio: ${fmtH(T.span)}`,'','Tratti:');
+  T.st.forEach(x=>{const r=route(x);L.push(`${dshort(x.s)} ${hmz(x.s,x.zs)}–${x.e==null?'in corso':hmz(x.e,x.ze)}  ${N(x.d)}  ${fmtH(dur(x,n))}${r?'  '+r:''}`)});
+  return L.join('\n').replace(/\u00a0/g,' ');
+}
+async function copyText(t,okMsg){
+  try{await navigator.clipboard.writeText(t);$('cpx').hidden=true;toast(okMsg)}
+  catch(e){const a=$('cpx');a.hidden=false;a.value=t;a.focus();a.select();toast('Selezionalo e copialo dal riquadro')}
+}
+$('cp').addEventListener('click',()=>copyText(summaryText(S),'Riepilogo copiato: incollalo dove vuoi'));
+$('arch-l').addEventListener('click',e=>{
+  const c=e.target.closest('[data-cp]'),d=e.target.closest('[data-del]');
+  if(c){const a=S.archive.find(x=>x.id===c.dataset.cp);if(a)copyText(summaryText(a),'Riepilogo del viaggio copiato')}
+  if(d){const prev=clone(S);S.archive=S.archive.filter(x=>x.id!==d.dataset.del);save();toast('Viaggio eliminato dall\'archivio',()=>{S=prev;save()})}
+});
+$('rst').addEventListener('click',()=>showDlg($('rs')));
+$('rs-no').addEventListener('click',()=>closeDlg($('rs')));
+$('rs-ok').addEventListener('click',()=>{
+  const prev=clone(S),n=Date.now(),o=open();
+  if(o){o.e=n;const z=tzNow();if(z)o.ze=z}
+  if(S.stints.length){S.archive.unshift({id:uid(),names:[...S.names],stints:clone(S.stints),ended:S.ended||n});S.archive=S.archive.slice(0,20)}
+  S.stints=[];S.ended=null;closeDlg($('rs'));save();
+  toast('Nuovo viaggio: il precedente è nell\'archivio',()=>{S=prev;save()});
+});
+
+/* ---------- backup ---------- */
+$('bk').addEventListener('click',async()=>{
+  const d=new Date(),name=`ore-di-guida-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  const blob=new Blob([JSON.stringify(S)],{type:'application/json'});
+  try{
+    const f=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Backup ore di guida'});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+});
+$('rb').addEventListener('click',()=>$('rbf').click());
+$('rbf').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';
+  if(!f)return;
+  try{
+    const t=JSON.parse(await f.text());
+    if(!t||!Array.isArray(t.stints))throw 0;
+    const prev=clone(S);S=norm(t);save();
+    toast(`Backup ripristinato: ${plural(S.stints.length,'tratto','tratti')}`,()=>{S=prev;save()});
+  }catch(err){toast('Questo file non è un backup valido')}
+});
+
+/* ---------- boot ---------- */
+addEventListener('storage',e=>{if(e.key===KEY){const r=loadLocal();if(r.u>S.u){S=r;renderAll()}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick(true);geoQueue()}});
+addEventListener('online',geoQueue);
+renderAll();
+setInterval(()=>tick(false),1000);
+setInterval(geoQueue,120000);
+geoQueue();
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+$('inst').hidden=!(ios&&!standalone&&!FRAMED);
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&!FRAMED)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
